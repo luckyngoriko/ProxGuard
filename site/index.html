@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProxGuard — Deploy containers with confidence</title>
+    <meta name="description" content="ProxGuard is a manifest-driven deployment platform. Simulate first, apply with confidence. No surprises.">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <a href="/" class="nav-logo">
+                <span class="logo-icon">🛡️</span>
+                <span class="logo-text">ProxGuard</span>
+            </a>
+            <div class="nav-links">
+                <a href="#how-it-works">How it Works</a>
+                <a href="pricing.html">Pricing</a>
+                <a href="docs.html">Docs</a>
+                <a href="security.html">Security</a>
+            </div>
+            <div class="nav-cta">
+                <a href="#get-started" class="btn btn-primary">Get Started</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Deploy containers<br><span class="gradient-text">with confidence</span></h1>
+            <p class="hero-subtitle">
+                Manifest-driven. Simulation-first. No surprises.<br>
+                See exactly what will happen before you apply.
+            </p>
+            <div class="hero-cta">
+                <a href="#get-started" class="btn btn-primary btn-large">Start Free</a>
+                <a href="#how-it-works" class="btn btn-secondary btn-large">See How It Works</a>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="terminal-window">
+                <div class="terminal-header">
+                    <span class="dot red"></span>
+                    <span class="dot yellow"></span>
+                    <span class="dot green"></span>
+                </div>
+                <pre class="terminal-code">
+<span class="comment"># Define your service</span>
+<span class="key">kind:</span> Service
+<span class="key">apiVersion:</span> proxguard.io/v1
+<span class="key">metadata:</span>
+  <span class="key">name:</span> my-app
+
+<span class="comment"># Simulate first → see the plan</span>
+$ proxguard simulate manifest.yaml
+<span class="success">✓ Plan: 3 actions, $7.75/mo</span>
+
+<span class="comment"># Apply with confidence</span>
+$ proxguard apply
+<span class="success">✓ Deployed in 12s</span>
+                </pre>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section id="how-it-works" class="section">
+        <div class="container">
+            <h2>How ProxGuard Works</h2>
+            <p class="section-subtitle">Three simple steps to production-ready deployments</p>
+            
+            <div class="steps">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <h3>Define</h3>
+                    <p>Write a simple manifest describing your service: image, ports, env, resources.</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <h3>Simulate</h3>
+                    <p>See exactly what will happen. Review the plan, check the cost estimate, catch errors.</p>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <h3>Apply</h3>
+                    <p>Deploy with confidence. Idempotent, crash-safe, audited. Rollback if needed.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section section-alt">
+        <div class="container">
+            <h2>Why ProxGuard?</h2>
+            <div class="features-grid">
+                <div class="feature">
+                    <div class="feature-icon">🎯</div>
+                    <h3>Manifest-Driven</h3>
+                    <p>One manifest works across Docker, Kubernetes, and Nomad. No vendor lock-in.</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">🔍</div>
+                    <h3>Simulation-First</h3>
+                    <p>Always see the plan before applying. No surprises in production.</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">💰</div>
+                    <h3>Transparent Pricing</h3>
+                    <p>See cost estimates before you deploy. No hidden fees, no egress charges.</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">🔐</div>
+                    <h3>Secure by Default</h3>
+                    <p>RBAC, audit logs, encrypted secrets. Enterprise-ready from day one.</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">🏠</div>
+                    <h3>Self-Host Ready</h3>
+                    <p>Run on your own infrastructure. TrueNAS, bare metal, or any cloud.</p>
+                </div>
+                <div class="feature">
+                    <div class="feature-icon">🤖</div>
+                    <h3>Managed Agent</h3>
+                    <p>Optional agent mode for existing infrastructure. Non-intrusive integration.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section id="get-started" class="section cta-section">
+        <div class="container">
+            <h2>Choose Your Path</h2>
+            <div class="cta-grid">
+                <div class="cta-card">
+                    <h3>☁️ SaaS</h3>
+                    <p>Managed platform. Start deploying in minutes.</p>
+                    <a href="#" class="btn btn-primary">Start Free Trial</a>
+                </div>
+                <div class="cta-card featured">
+                    <div class="featured-badge">Popular</div>
+                    <h3>🏠 Self-Hosted</h3>
+                    <p>Full control. Run on your infrastructure.</p>
+                    <a href="#" class="btn btn-primary">Download</a>
+                </div>
+                <div class="cta-card">
+                    <h3>🤖 Managed Agent</h3>
+                    <p>Integrate with existing infrastructure.</p>
+                    <a href="#" class="btn btn-primary">Learn More</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <span class="logo-icon">🛡️</span>
+                    <span class="logo-text">ProxGuard</span>
+                    <p>Deploy containers with confidence.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Product</h4>
+                    <a href="pricing.html">Pricing</a>
+                    <a href="docs.html">Documentation</a>
+                    <a href="security.html">Security</a>
+                </div>
+                <div class="footer-links">
+                    <h4>Resources</h4>
+                    <a href="#">Changelog</a>
+                    <a href="#">Status</a>
+                    <a href="#">Support</a>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>© 2026 ProxGuard. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

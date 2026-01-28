@@ -1,0 +1,363 @@
+openapi: 3.0.3
+info:
+  title: ProxGuard Orchestrator API
+  version: 1.0.0
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Health
+  - name: CLI
+  - name: Simulation
+  - name: Releases
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  version: { type: string, example: "1.0.0" }
+                  time: { type: string, example: "2026-01-25T12:00:00+02:00" }
+
+  /cli/execute:
+    post:
+      tags: [CLI]
+      summary: Execute an allowlisted CLI command via orchestrator (NO SHELL)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CliExecuteRequest"
+      responses:
+        "200":
+          description: Command executed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CliExecuteResponse"
+        "400":
+          description: Invalid command or args
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden by RBAC/policy
+        "409":
+          description: Conflict (e.g., concurrent run not allowed)
+        "500":
+          description: Internal error
+
+  /cli/history:
+    get:
+      tags: [CLI]
+      summary: List recent CLI executions
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CliHistoryItem"
+
+  /runs:
+    post:
+      tags: [Simulation]
+      summary: Create a simulation run (preferred structured API)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunCreateRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunCreateResponse"
+        "400": { description: Invalid request }
+        "401": { description: Unauthorized }
+        "403": { description: Forbidden by RBAC/policy }
+        "500": { description: Internal error }
+
+  /runs/{run_id}:
+    get:
+      tags: [Simulation]
+      summary: Get run status/result
+      parameters:
+        - in: path
+          name: run_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunGetResponse"
+        "404": { description: Not found }
+
+  /runs/{run_id}/diff:
+    get:
+      tags: [Simulation]
+      summary: Get run diff summary
+      parameters:
+        - in: path
+          name: run_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunDiffResponse"
+        "404": { description: Not found }
+
+  /runs/{run_id}/evidence:
+    get:
+      tags: [Simulation]
+      summary: Get evidence pack (summary + hashes)
+      parameters:
+        - in: path
+          name: run_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvidenceResponse"
+        "404": { description: Not found }
+
+  /releases:
+    post:
+      tags: [Releases]
+      summary: Create a release from a successful run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReleaseCreateRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseCreateResponse"
+        "400": { description: Invalid request }
+        "409": { description: Run not successful / incompatible }
+        "500": { description: Internal error }
+
+  /releases/{release_id}:
+    get:
+      tags: [Releases]
+      summary: Get release details
+      parameters:
+        - in: path
+          name: release_id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseGetResponse"
+        "404": { description: Not found }
+
+  /releases/{release_id}/submit:
+    post:
+      tags: [Releases]
+      summary: Submit release for production pickup (orchestrator -> production)
+      parameters:
+        - in: path
+          name: release_id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_nodes:
+                  type: array
+                  items: { type: string }
+                note:
+                  type: string
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: accepted }
+                  submission_id: { type: string }
+        "403": { description: Forbidden by RBAC }
+        "404": { description: Release not found }
+        "409": { description: Release not in submit-ready state }
+        "500": { description: Internal error }
+
+components:
+  schemas:
+    CliExecuteRequest:
+      type: object
+      required: [command]
+      properties:
+        command:
+          type: string
+          example: "sim run --change examples/change-min.yaml --smoke"
+        workspace_id:
+          type: string
+          description: Optional workspace/tenant scoping
+        env:
+          type: string
+          enum: ["sim"]
+          default: "sim"
+        dry_run:
+          type: boolean
+          default: false
+
+    CliExecuteResponse:
+      type: object
+      required: [exit_code, stdout, result, warnings, audit_id]
+      properties:
+        exit_code: { type: integer, example: 0 }
+        stdout: { type: string }
+        result:
+          type: object
+          description: Structured result payload (e.g. run_id, release_id)
+          additionalProperties: true
+        warnings:
+          type: array
+          items: { type: string }
+        audit_id: { type: string, example: "aud_01HX..." }
+
+    CliHistoryItem:
+      type: object
+      properties:
+        ts: { type: string }
+        actor: { type: string }
+        command: { type: string }
+        exit_code: { type: integer }
+        audit_id: { type: string }
+
+    RunCreateRequest:
+      type: object
+      required: [change_ref]
+      properties:
+        change_ref:
+          type: string
+          description: Reference to a change file or object (v1 can be a path or ID)
+          example: "examples/change-min.yaml"
+        smoke:
+          type: boolean
+          default: true
+        workspace_id: { type: string }
+
+    RunCreateResponse:
+      type: object
+      required: [run_id, status]
+      properties:
+        run_id: { type: string, example: "run_01HX..." }
+        status: { type: string, example: "queued" }
+
+    RunGetResponse:
+      type: object
+      required: [run_id, status]
+      properties:
+        run_id: { type: string }
+        status:
+          type: string
+          enum: ["queued", "running", "passed", "failed"]
+        started_at: { type: string }
+        finished_at: { type: string }
+        risk_score: { type: integer, example: 35 }
+        warnings:
+          type: array
+          items: { type: string }
+        artifact_refs:
+          type: object
+          additionalProperties: true
+
+    RunDiffResponse:
+      type: object
+      properties:
+        run_id: { type: string }
+        summary: { type: string }
+        diff:
+          type: object
+          additionalProperties: true
+
+    EvidenceResponse:
+      type: object
+      properties:
+        run_id: { type: string }
+        release_id: { type: string }
+        verdict: { type: string, enum: ["passed", "failed"] }
+        inputs_hash: { type: string }
+        outputs_hash: { type: string }
+        tools:
+          type: object
+          additionalProperties: true
+        summary:
+          type: object
+          additionalProperties: true
+
+    ReleaseCreateRequest:
+      type: object
+      required: [run_id]
+      properties:
+        run_id: { type: string }
+        note: { type: string }
+
+    ReleaseCreateResponse:
+      type: object
+      required: [release_id, status]
+      properties:
+        release_id: { type: string, example: "rel_01HX..." }
+        status: { type: string, enum: ["created"] }
+
+    ReleaseGetResponse:
+      type: object
+      properties:
+        release_id: { type: string }
+        run_id: { type: string }
+        status:
+          {
+            type: string,
+            enum: ["created", "submitted", "applied", "rejected"],
+          }
+        manifest_hash: { type: string }
+        package_ref: { type: string }
+        created_at: { type: string }

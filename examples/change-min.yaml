@@ -1,0 +1,12 @@
+change_version: 1
+change_id: chg_min_001
+target:
+  domain: example.local
+routing:
+  - path: /
+    upstream: http://app:2368
+security:
+  headers:
+    hsts: { enabled: true }
+waf:
+  enabled: true

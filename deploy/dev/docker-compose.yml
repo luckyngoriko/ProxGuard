@@ -1,0 +1,146 @@
+services:
+  # PostgreSQL database
+  db:
+    image: postgres:16-alpine
+    container_name: proxguard-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: proxguard
+    ports:
+      - "5432:5432"
+    volumes:
+      - ../../spec/db.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./02-passwords.sql:/docker-entrypoint-initdb.d/02-passwords.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Loki log aggregation
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: proxguard-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki-config.yaml:/etc/loki/local-config.yaml:ro
+    command: -config.file=/etc/loki/local-config.yaml
+
+  # Orchestrator service
+  orchestrator:
+    build:
+      context: ../../
+      dockerfile: services/proxguard-orchestrator/Dockerfile
+    container_name: proxguard-orchestrator
+    ports:
+      - "8081:8081"
+    volumes:
+      - inbox:/inbox
+    environment:
+      DATABASE_URL: postgresql://proxguard_sim:simpass@db:5432/proxguard
+      SIMULATION_URL: http://simulation:8082
+      INBOX_PATH: /inbox
+      AI_MODE: ${AI_MODE:-optional}
+      AI_PROVIDER_URL: ${AI_PROVIDER_URL:-http://ai-provider:9999}
+      LOKI_URL: http://loki:3100
+      # T-438: Enable dev auth mode for scope testing
+      DEV_AUTH: ${DEV_AUTH:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+      simulation:
+        condition: service_started
+
+  # Simulation service
+  simulation:
+    build:
+      context: ../../
+      dockerfile: services/proxguard-simulation/Dockerfile
+    image: dev-simulation:latest
+    container_name: proxguard-simulation
+    ports:
+      - "8082:8082"
+    environment:
+      DATABASE_URL: postgresql://proxguard_sim:simpass@db:5432/proxguard
+      AI_MODE: ${AI_MODE:-optional}
+      AI_PROVIDER_URL: ${AI_PROVIDER_URL:-http://ai-provider:9999}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Production service (watches /inbox, does NOT call orchestrator/simulation)
+  production:
+    profiles:
+      - standard
+    build:
+      context: ../../
+      dockerfile: services/proxguard-production/Dockerfile
+    image: dev-production:latest
+    container_name: proxguard-production
+    ports:
+      - "8083:8083"
+    volumes:
+      - inbox:/inbox
+    environment:
+      DATABASE_URL: postgresql://proxguard_prod:prodpass@db:5432/proxguard
+      INBOX_PATH: /inbox
+      LOKI_URL: http://loki:3100
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Web UI
+  web-ui:
+    build:
+      context: ../../services/proxguard-web-ui
+      dockerfile: Dockerfile
+    container_name: proxguard-web-ui
+    ports:
+      - "8088:8088"
+    environment:
+      ORCHESTRATOR_URL: http://orchestrator:8081
+    depends_on:
+      - orchestrator
+
+  # Agent Service (T-410 Managed Mode)
+  # In managed mode, this agent starts/monitors the production runtime.
+  # For dev, we run it alongside direct production service (optional).
+  agent:
+    profiles:
+      - managed
+    build:
+      context: ../../services/proxguard-agent
+      dockerfile: Dockerfile
+    privileged: true
+    container_name: proxguard-agent
+    ports:
+      - "8084:8084"
+    volumes:
+      - inbox:/inbox
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      PROD_IMAGE: dev-production
+      PROD_TAG: latest
+      PROD_CONTAINER_NAME: proxguard-production-managed
+      INBOX_PATH: dev_inbox
+      DOCKER_NETWORK: dev_default
+      # DB config passed to runtime
+      DB_HOST: proxguard-db
+      DB_PORT: 5432
+      DB_NAME: proxguard
+      DB_USER: proxguard_prod
+      DB_PASSWORD: prodpass
+
+
+volumes:
+  pgdata:
+  inbox:
+    name: dev_inbox
+
+
+networks:
+  default:
+    name: dev_default

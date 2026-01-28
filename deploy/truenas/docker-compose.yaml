@@ -1,0 +1,154 @@
+# ProxGuard Self-Hosted on TrueNAS
+#
+# Prerequisites:
+#   - TrueNAS SCALE with Docker/Compose support
+#   - Create datasets: proxguard_data, proxguard_db
+#   - Copy .env.example to .env and configure
+#
+# Usage:
+#   docker compose -f docker-compose.yaml up -d
+#
+# Update:
+#   docker compose pull && docker compose up -d
+#
+# Backup:
+#   Snapshot the proxguard_data and proxguard_db datasets
+
+version: "3.8"
+
+services:
+  # ============================================================
+  # Core Services
+  # ============================================================
+
+  orchestrator:
+    image: ghcr.io/proxguard/orchestrator:${PROXGUARD_VERSION:-latest}
+    container_name: proxguard-orchestrator
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8010:8000"
+    environment:
+      - DATABASE_URL=sqlite:///data/proxguard.db
+      - JWT_SECRET=${JWT_SECRET}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000}
+    volumes:
+      - proxguard_data:/data
+    depends_on:
+      - simulation
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.orchestrator.rule=Host(`api.${DOMAIN}`)"
+      - "traefik.http.routers.orchestrator.tls=true"
+      - "traefik.http.routers.orchestrator.tls.certresolver=letsencrypt"
+
+  simulation:
+    image: ghcr.io/proxguard/simulation:${PROXGUARD_VERSION:-latest}
+    container_name: proxguard-simulation
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8011:8000"
+    environment:
+      - MODE=production
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  production:
+    image: ghcr.io/proxguard/production:${PROXGUARD_VERSION:-latest}
+    container_name: proxguard-production
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8012:8000"
+    environment:
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - ORCHESTRATOR_URL=http://orchestrator:8000
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - proxguard_data:/data
+    depends_on:
+      - orchestrator
+
+  # ============================================================
+  # Web UI
+  # ============================================================
+
+  web-ui:
+    image: ghcr.io/proxguard/web-ui:${PROXGUARD_VERSION:-latest}
+    container_name: proxguard-web-ui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:80"
+    environment:
+      - VITE_API_BASE_URL=https://api.${DOMAIN}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.webui.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.webui.tls=true"
+      - "traefik.http.routers.webui.tls.certresolver=letsencrypt"
+
+  # ============================================================
+  # Reverse Proxy (Traefik)
+  # ============================================================
+
+  traefik:
+    image: traefik:v3.0
+    container_name: proxguard-traefik
+    restart: unless-stopped
+    command:
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_certs:/letsencrypt
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.${DOMAIN}`)"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.tls=true"
+      - "traefik.http.routers.dashboard.middlewares=auth"
+      - "traefik.http.middlewares.auth.basicauth.users=${TRAEFIK_USERS}"
+
+# ============================================================
+# Volumes (Map to TrueNAS datasets)
+# ============================================================
+
+volumes:
+  proxguard_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/tank/proxguard/data
+
+  traefik_certs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/tank/proxguard/certs
+
+# ============================================================
+# Networks
+# ============================================================
+
+networks:
+  default:
+    name: proxguard

@@ -1,0 +1,90 @@
+apiVersion: proxguard.io/v1
+kind: Service
+
+metadata:
+  name: my-app
+  project: website-prod
+  environment: production
+  labels:
+    app: my-app
+    tier: frontend
+
+spec:
+  runtime:
+    type: docker | kubernetes | nomad
+    profile: default # maps to Workspace / Managed Agent
+
+  image:
+    name: nginx
+    tag: "1.25"
+    pullPolicy: if_not_present
+
+  command: []
+  args: []
+
+  ports:
+    - name: http
+      containerPort: 80
+      public: true
+      protocol: tcp
+
+  env:
+    - name: NODE_ENV
+      value: production
+
+  secrets:
+    - name: DATABASE_URL
+      source: secret://db/prod/url
+
+  volumes:
+    - name: data
+      mountPath: /var/lib/data
+      size: 10Gi
+      persistent: true
+
+  healthcheck:
+    type: http
+    path: /health
+    port: http
+    interval: 10s
+    timeout: 2s
+    retries: 3
+
+  scaling:
+    replicas: 2
+    autoscale:
+      enabled: false
+
+  resources:
+    cpu: "500m"
+    memory: "512Mi"
+
+  networking:
+    dns:
+      enabled: true
+      zone: example.com
+      record: app.example.com
+    ingress:
+      enabled: true
+      tls: true
+
+  lifecycle:
+    restartPolicy: always
+    deployStrategy: rolling
+
+  policies:
+    allowPrivileged: false
+    allowHostNetwork: false
+    allowedPorts: [80, 443]
+
+  billing:
+    plan: standard
+    billableUnits:
+      replicas: true
+      cpu: true
+      memory: true
+
+  observability:
+    logs: true
+    metrics: true
+    traces: false

@@ -1,0 +1,14 @@
+services:
+  agent:
+    image: proxguard/agent:latest
+    restart: unless-stopped
+    environment:
+      - PROD_IMAGE=${PROD_IMAGE:-proxguard/production}
+      - PROD_TAG=${PROD_TAG:-latest}
+      - INBOX_PATH=/inbox
+      - PROD_CONTAINER_NAME=proxguard-production-managed
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/proxguard/inbox:/inbox
+    ports:
+      - "8084:8084"
